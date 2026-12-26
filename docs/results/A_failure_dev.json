@@ -1,0 +1,48 @@
+{
+  "experiment_key": "2024-08-01_07",
+  "lot": 6,
+  "model": "A1",
+  "x_mm": -76,
+  "y_mm": -38,
+  "true": 28.9455,
+  "pred": 44.78323407118959,
+  "abs_error": 15.83773407118959,
+  "training_site": {
+    "n": 55,
+    "min": 44.5207,
+    "median": 45.348,
+    "max": 46.42
+  },
+  "neighbors": [
+    {
+      "x_mm": -76,
+      "y_mm": -57,
+      "stepheight": 50.6281
+    },
+    {
+      "x_mm": -57,
+      "y_mm": -57,
+      "stepheight": 43.9242
+    },
+    {
+      "x_mm": -57,
+      "y_mm": -38,
+      "stepheight": 41.8374
+    },
+    {
+      "x_mm": -95,
+      "y_mm": -19,
+      "stepheight": 49.8076
+    },
+    {
+      "x_mm": -76,
+      "y_mm": -19,
+      "stepheight": 42.6878
+    },
+    {
+      "x_mm": -57,
+      "y_mm": -19,
+      "stepheight": 41.1054
+    }
+  ]
+}

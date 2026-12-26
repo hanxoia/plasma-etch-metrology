@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>PlasmaAI · 晶圆刻蚀实验</title>
+<style>
+:root {
+  --ink:#102d39; --dim:#536d77; --line:#d6e2e4; --paper:#f3f7f7;
+  --teal:#006b64; --mint:#e7f6f1; --heat:#ab411d;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+* {box-sizing:border-box}
+body {margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 system-ui,"Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+[hidden] {display:none!important}
+h1,h2,h3,p,figure {margin:0}
+a {color:var(--teal);text-underline-offset:3px}
+button,select {font:inherit;color:inherit;cursor:pointer}
+button {border:0;padding:0;background:none}
+button:focus-visible,select:focus-visible,a:focus-visible {outline:3px solid #029c90;outline-offset:3px}
+select,.action,.arrows {background:#fff;border:1px solid #beced0;border-radius:7px;min-height:38px}
+select {padding:4px 8px;font-weight:550}
+.action {padding:5px 13px;color:var(--teal);font-weight:600}
+.action:hover,select:hover,.arrows button:hover {background:var(--mint)}
+.wrap {width:min(1160px,93%);margin:auto}
+.flex {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.between {justify-content:space-between}
+.mono {font-family:var(--mono)}
+.muted {color:var(--dim)}
+.eyebrow {font:600 12px/1.5 var(--mono);letter-spacing:.12em;color:var(--teal)}
+header {background:#102f3b;color:white}
+header .wrap {min-height:68px}
+.brand {display:flex;align-items:center;gap:10px;font:bold 21px/1.2 system-ui}
+.brand small {font:400 13px/1.5 system-ui;color:#b5d1d7;border-left:1px solid #50707b;padding-left:12px;margin-left:4px}
+nav {display:flex;gap:6px;padding:10px 0}
+nav button {font-weight:600;font-size:14px;color:#c8e2e6;border-radius:6px;padding:9px 18px}
+nav button:hover {background:#254855}
+nav button[aria-pressed="true"] {background:#a8f1db;color:#103d41}
+nav b {font-family:var(--mono);margin-right:7px}
+.intro {padding:25px 0 20px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}
+h1 {font-size:clamp(24px,2.35vw,31px);line-height:1.4;letter-spacing:-.02em;margin:5px 0}
+.intro p {font-size:14px}
+.stats {display:flex;gap:22px;align-items:center}
+.stats span {display:block;font-size:13px;color:var(--dim)}
+.stats strong {font:600 clamp(21px,2.1vw,27px)/1.45 var(--mono);letter-spacing:-.055em}
+.stats div:first-child strong {color:var(--teal)}
+.card {border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 3px 10px #14374505;overflow:hidden}
+.toolbar {padding:16px 22px;border-bottom:1px solid var(--line);background:#fbfdfd;font-size:14px}
+.toolbar label {font-size:13px;color:var(--dim)}
+.controls {gap:8px}
+.arrows {display:flex;overflow:hidden}
+.arrows button {width:34px;display:grid;place-items:center;font:23px/1 var(--mono)}
+.arrows button+button {border-left:1px solid var(--line)}
+.maps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:16px 12px 8px;gap:5px}
+.map {text-align:center}
+.map+.map {border-left:1px solid #ecf1f1}
+h3 {font-size:16px}
+.map svg {display:block;width:min(100%,310px);margin:0 auto;touch-action:manipulation}
+.map [data-site],.plot [data-wafer] {cursor:pointer}
+.legend {font:12px var(--mono);display:flex;align-items:center;gap:8px;max-width:270px;width:91%;margin:auto;color:var(--dim)}
+.legend i {display:block;flex:1;height:7px;border-radius:2px}
+.caption {display:flex;align-items:center;justify-content:center;gap:8px 19px;color:var(--dim);font-size:13px;padding:8px 12px 16px;flex-wrap:wrap}
+.square {display:inline-block;border:2px solid var(--ink);width:10px;height:10px;vertical-align:0;margin-right:5px}
+.ring {display:inline-block;border:2px solid var(--ink);width:13px;height:13px;border-radius:100%;vertical-align:-2px;margin-right:5px}
+.readout {display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;justify-content:space-between;background:#edf6f4;padding:13px 23px;color:#385b60;font-size:13px}
+.readout strong {color:var(--ink);font:600 16px var(--mono);margin-left:7px}
+.readout .hot, .hot {color:var(--heat)}
+.readout select {font:600 14px var(--mono);min-height:34px}
+.bview {display:grid;grid-template-columns:1.15fr 1fr;align-items:center;padding:20px 28px;gap:24px}
+.bview figure {text-align:center;min-width:0}
+.plot svg {display:block;width:min(100%,470px);margin:auto}
+.plot text {fill:var(--dim);font:13px system-ui}
+.plot .tick {font:13px var(--mono)}
+#lots {display:flex;gap:17px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px}
+#lots svg {vertical-align:-2px;margin-right:4px}
+.side {background:#f4f8f8;border-radius:11px;padding:24px;min-width:0}
+.side strong {font:600 23px/1.5 var(--mono);color:var(--teal)}
+.side h3 {font-size:18px;letter-spacing:0;margin:5px 0 12px}
+.side .values {display:flex;gap:20px 34px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:15px}
+.side small {display:block;font-size:13px;color:var(--dim)}
+.side .row {display:grid;grid-template-columns:105px 1fr 72px;gap:12px;align-items:center;font-size:13px;padding:6px 0}
+.side .row b {text-align:right;font:600 14px var(--mono)}
+.track {height:8px;background:#e0eaeb;border-radius:2px;overflow:hidden}
+.track i {display:block;height:100%;background:#9ab7bf}
+.row.chosen {color:var(--teal);font-weight:700}
+.row.chosen i {background:var(--teal)}
+.side p {font-size:13px;line-height:1.7;margin-top:16px}
+.compare {margin:18px 0;padding:21px 23px}
+h2 {font-size:19px}
+.compare .sub {font-size:13px}
+.scroll {overflow-x:auto;margin-top:14px}
+table {border-collapse:collapse;width:100%;text-align:right;font:14px/1.5 var(--mono);white-space:nowrap}
+th {font:500 13px/1.5 system-ui;color:var(--dim)}
+th,td {padding:10px 12px;border-bottom:1px solid #e5ecec}
+th:first-child,td:first-child {text-align:left}
+th:nth-child(6),td:nth-child(6) {border-left:1px solid var(--line)}
+tr:last-child td {border:0}
+tr:last-child td:nth-child(6) {border-left:1px solid var(--line)}
+td button {font:500 14px system-ui}
+td button:hover {text-decoration:underline}
+td b {font:600 14px var(--mono);margin-right:9px}
+tr.current td {background:var(--mint);color:var(--teal);font-weight:700}
+tr.current td:first-child {box-shadow:inset 3px 0 var(--teal)}
+.compare p {font-size:14px;line-height:1.85;margin-top:15px}
+details {margin-top:15px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+summary {font-weight:600;cursor:pointer;color:var(--teal)}
+details p {color:var(--dim)}
+footer {padding:4px 0 22px;color:var(--dim);font-size:12px}
+@media(max-width:930px) {
+  .intro {grid-template-columns:1fr;gap:12px}
+  .stats {gap:36px}
+  .stats strong {font-size:23px}
+  .brand small {display:none}
+  .bview {padding:16px;gap:10px}
+  .side {padding:18px}
+  .side strong {font-size:19px}
+  .side .values {gap:12px}
+  .side .row {gap:6px}
+  .legend {font-size:11px}
+}
+@media(max-width:720px) {
+  header .wrap {justify-content:center;padding-top:13px;gap:5px}
+  .brand {font-size:18px}
+  .brand svg {width:26px;height:26px}
+  .brand small {display:inline}
+  nav {width:100%;padding:5px 0 11px}
+  nav button {flex:1;padding:8px 2px}
+  .intro {padding:16px 0}
+  .intro p {font-size:13px}
+  .stats {justify-content:space-between;gap:1px}
+  .stats span {font-size:12px}
+  .stats strong {font-size:clamp(17px,5.2vw,22px)}
+  .toolbar {padding:12px;gap:9px}
+  #waferGroup {width:100%;order:3}
+  #wafer {flex:1}
+  #worst {font-size:13px;padding:5px 9px}
+  .maps {grid-template-columns:1fr 1fr;padding:12px 4px 4px;gap:7px 0}
+  .map:last-child {grid-column:1/-1;justify-self:center;width:min(72%,245px);border:none}
+  h3 {font-size:14px}
+  .legend {gap:4px;font-size:10px}
+  .caption {font-size:12px;padding-bottom:10px;gap:4px 14px}
+  .readout {padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+  .readout div {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  .readout div:first-child {grid-column:1/-1}
+  .readout strong {font-size:14px;margin-left:0}
+  .bview {grid-template-columns:1fr;padding:13px}
+  .compare {padding:15px 12px}
+  th,td {padding:9px 8px}
+  .compare .sub::after {content:" · 左右滑动查看分批结果";display:block}
+  .scroll {scrollbar-width:thin}
+  th:first-child,td:first-child {position:sticky;left:0;background:white;box-shadow:2px 0 #edf4f4}
+  tr.current td:first-child {background:var(--mint)}
+  .compare .flex {gap:4px 12px}
+  .compare .sub {font-size:12px}
+  .side .values {justify-content:space-between}
+  .side {padding:15px}
+  .side strong {font-size:clamp(16px,4.6vw,20px)}
+  .side .row {grid-template-columns:99px 1fr 60px}
+  .side .row b {font-size:13px}
+}
+@media print {
+  body {background:white}
+  header,button.action,.arrows {display:none}
+  .card {box-shadow:none;break-inside:avoid}
+  .map svg {max-width:225px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap flex between">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <defs><clipPath id="die"><circle cx="18" cy="18" r="15"/></clipPath></defs>
+        <g transform="rotate(-24 18 18)" clip-path="url(#die)">
+          <circle cx="18" cy="18" r="15" fill="#a8f1db"/>
+          <path stroke="#102f3b" stroke-width="1.6" d="M0 8h36M0 15h36M0 22h36M0 29h36M8 0v36M15 0v36M22 0v36M29 0v36"/>
+          <path fill="#102f3b" d="M15 15h7v7h-7z"/>
+        </g>
+      </svg>
+      PlasmaAI <small>BOSCH 刻蚀实验</small>
+    </div>
+    <nav aria-label="实验切换">
+      <button data-task="A" aria-pressed="true"><b>A</b>晶圆空间重建</button>
+      <button data-task="B" aria-pressed="false"><b>B</b>刻蚀虚拟量测</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>请在浏览器中启用 JavaScript 查看离线实验结果。</noscript>
+  <section class="intro">
+    <div>
+      <div class="eyebrow">HOLDOUT &nbsp; / &nbsp; 第 8–10 批 · 23 片晶圆</div>
+      <h1 id="title"></h1>
+      <p class="muted" id="lead"></p>
+    </div>
+    <div class="stats" id="stats" aria-live="polite"></div>
+  </section>
+  <section class="card" aria-label="实验结果">
+    <div class="toolbar flex between">
+      <div class="flex controls">
+        <label for="model">模型</label>
+        <select id="model"></select>
+      </div>
+      <div class="flex controls" id="waferGroup">
+        <label for="wafer">晶圆</label>
+        <select id="wafer" class="mono"></select>
+        <div class="arrows">
+          <button id="prev" aria-label="上一片">‹</button>
+          <button id="next" aria-label="下一片">›</button>
+        </div>
+      </div>
+      <button class="action" id="worst">定位最大误差</button>
+    </div>
+    <div id="a">
+      <div class="maps" id="maps"></div>
+      <div class="caption">
+        <span><i class="square"></i>已知输入</span>
+        <span><i class="ring"></i>选中位置</span>
+        <span>点击圆点联查三图 · 色标单位 μm</span>
+      </div>
+      <div class="readout">
+        <div><label for="site">坐标 (mm)</label> <select id="site"></select></div>
+        <div>实测 (μm) <strong id="obs"></strong></div>
+        <div>预测 (μm) <strong id="est"></strong></div>
+        <div>绝对误差 (μm) <strong id="err" class="hot"></strong></div>
+        <div>本片 MAE (μm) <strong id="local"></strong></div>
+      </div>
+    </div>
+    <div id="b" class="bview" hidden>
+      <figure>
+        <div class="plot" id="scatter"></div>
+        <figcaption id="lots"></figcaption>
+      </figure>
+      <div class="side" id="detail"></div>
+    </div>
+  </section>
+  <section class="card compare">
+    <div class="flex between">
+      <h2>固定留出集对照</h2>
+      <span class="muted sub" id="scope"></span>
+    </div>
+    <div class="scroll">
+      <table aria-label="各方案总体与分批误差，单位微米">
+        <thead><tr>
+          <th>点击切换模型</th><th>MAE</th><th>RMSE</th><th>P95</th><th>最大误差</th>
+          <th>第 8 批 MAE</th><th>第 9 批 MAE</th><th>第 10 批 MAE</th>
+        </tr></thead>
+        <tbody id="table"></tbody>
+      </table>
+    </div>
+    <p id="finding"></p>
+    <details>
+      <summary>数据、评估方法与适用范围</summary>
+      <p>88 片晶圆中，第 1–7 批共 65 片用于逐批留一验证和最终训练。第 8–10 批分别有 10、9、4 片，按原批次整体留出。每个模型保留全部预测，表内总分按所有预测等权合并。MAE 为平均绝对误差，RMSE 为均方根误差，P95 为绝对误差的第 95 百分位。</p>
+      <p id="method"></p>
+      <p>本页展示预先算好的留出预测，切换选项不会重新训练。公开数据和评估协议允许复算，实际产线表现仍需新批次独立验证。</p>
+    </details>
+  </section>
+</main>
+<footer class="wrap flex between">
+  <span>数据来源　Sayyed 等，2025 · <a href="https://doi.org/10.5281/zenodo.17122442">Zenodo 17122442</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+  <span>选取量测与设备通道，按片聚合并生成预测图表</span>
+  <a href="https://github.com/hanxoia/plasma-etch-metrology">GitHub · 源代码与复现步骤 ↗</a>
+</footer>
+<script type="application/json" id="payload">__HOLDOUT_DATA__</script>
+<script>
+
+"use strict";
+const $ = id => document.getElementById(id);
+const {sites,wafers} = JSON.parse($("payload").textContent);
+const names = {
+  A0:"9 点模板", A1:"9 点岭回归", A2:"5 点岭回归", A3:"5 点模板",
+  B0:"训练片均值", B1:"全程", B2:"有效段合并", B3:"有效段分开"
+};
+const lotColor = {8:"#007a72", 9:"#4e5ba4", 10:"#b4481e"};
+const state = {task:"A", A:"A1", B:"B2", wafer:0, site:0};
+const model = () => state[state.task];
+const methods = task => Object.keys(names).filter(key => key[0] === task);
+const mean = values => values.reduce((sum,x) => sum + x,0) / values.length;
+const fixed = (x, digits=4) => x.toFixed(digits);
+const argmax = values => values.indexOf(Math.max(...values));
+
+function errors(w, m) {
+  if (m[0] === "B") return [Math.abs(w.depth - w[m])];
+  return w[m].map((v,i) => Math.abs(w.height[i] - v));
+}
+function summarize(m) {
+  const err = wafers.flatMap(w => errors(w,m)).sort((x,y) => x-y);
+  const n = (err.length-1)*.95;
+  const i = Math.floor(n);
+  const p95 = err[i] + (err[i+1]-err[i])*(n-i);
+  const lot = [8,9,10].map(l => mean(wafers.filter(w => w.lot === l).flatMap(w => errors(w,m))));
+  return {mae:mean(err), rmse:Math.sqrt(mean(err.map(x => x*x))), p95, max:Math.max(...err), lot};
+}
+const metrics = Object.fromEntries(Object.keys(names).map(m => [m,summarize(m)]));
+function renderSummary() {
+  const m = model(), isA = state.task === "A";
+  const k = ["A0","A1"].includes(m) ? 9 : 5;
+  $("title").textContent = isA ? `从 ${k} 个测点重建晶圆台阶高度` : "从设备日志估计硅刻蚀深度";
+  $("lead").textContent = isA
+    ? "在同一张 89 点量测表上模拟稀疏采样，四种方案都只评估相同的 80 个隐藏点。"
+    : "用设备日志估计每片晶圆的 89 点平均硅刻蚀深度。新片量测只用于评分。";
+  const {mae,rmse,max} = metrics[m];
+  $("stats").innerHTML = [["MAE",mae],["RMSE",rmse],["最大误差",max]].map(([label,value]) =>
+    `<div><span>${label} (μm)</span><strong>${fixed(value)}</strong></div>`).join("");
+  $("scope").textContent = (isA ? "每种方案 23 片 × 80 点" : "每种方案 23 片 × 1 个均值") + " · 误差单位 μm";
+  $("table").innerHTML = methods(state.task).map(code => {
+    const s = metrics[code];
+    return `<tr class="${code === m ? "current" : ""}">
+      <td><button data-method="${code}" aria-pressed="${code === m}"><b>${code}</b>${names[code]}</button></td>
+      ${[s.mae,s.rmse,s.p95,s.max,...s.lot].map(x => `<td>${fixed(x,5)}</td>`).join("")}</tr>`;
+  }).join("");
+  const {A0,A1,B2,B3} = metrics;
+  const change = (x,y) => (x>y ? "高" : "低") + fixed(Math.abs(x/y-1)*100,1) + "%";
+  const improved = wafers.filter(w => mean(errors(w,"A1")) < mean(errors(w,"A0"))).length;
+  $("finding").innerHTML = isA
+    ? `<b>平均精度与极端误差。</b> 9 点岭回归的 MAE 比 9 点模板${change(A1.mae,A0.mae)}，${improved} 片晶圆的片内 MAE 有所降低。最大误差则从 ${fixed(A0.max)} μm 变为 ${fixed(A1.max)} μm。点击“定位最大误差”可查看当前方案偏差最大的测点。`
+    : `<b>分阶段是否有益？</b> B3 和 B2 使用相同的有效采样行。分开统计后，特征数从 12 增至 24，总体 MAE ${change(B3.mae,B2.mae)}。单看第 10 批，MAE ${change(B3.lot[2],B2.lot[2])}，该批只有 4 片。`;
+  $("method").textContent = isA
+    ? "模板法用新片已知点相对训练片均值的平均偏移修正空间模板。多输出岭回归直接使用 μm 单位的输入，正则化强度为 1。5 点方案舍去四个对角点，空位不计分。方块表示输入点，预测图沿用输入实测值。前两图共用本片色标，误差图色标从零到本片最大值。图上只显示离散点位，横向往右为 +X，纵向往上为 +Y。"
+    : "B0 始终输出训练片均值。B1–B3 对六路信号提取均值和总体标准差，使用训练集标准化及岭回归。有效段根据功率和流量阈值近似划分。96 片日志中有 88 片可配对。深度标签包含由原作者插值的氧化层厚度带来的不确定性。";
+}
+
+// The first two maps share a linear scale. The error scale is local to this wafer.
+const heightRamp = ["#193753","#216483","#29928d","#70b79c","#c7d889","#ffe07a"];
+const errorRamp = ["#fff1da","#ffca8f","#ff9550","#e35432","#ad2d3a","#731934"];
+function color(ramp,t) {
+  const v = Math.min(1,Math.max(0,t))*(ramp.length-1);
+  const i = Math.min(Math.floor(v),ramp.length-2);
+  const rgb = [1,3,5].map(k => {
+    const a = parseInt(ramp[i].slice(k,k+2),16), b = parseInt(ramp[i+1].slice(k,k+2),16);
+    return Math.round(a + (b-a)*(v-i));
+  });
+  return `rgb(${rgb.join(",")})`;
+}
+function waferMap(label,values,ramp,lo,hi) {
+  const marks = values.map((v,i) => {
+    const [x,y] = sites[i];
+    const fill = color(ramp,(v-lo)/(hi-lo || 1));
+    if (i>=80) {
+      return `<rect x="${x-5.4}" y="${-y-5.4}" width="10.8" height="10.8" rx="1.1" fill="${fill}" stroke="#102d39" stroke-width="1.6"><title>输入 (${x}, ${y}) mm · ${fixed(v)} μm</title></rect>`;
+    }
+    return `<circle data-site="${i}" cx="${x}" cy="${-y}" r="6.65" fill="${fill}" stroke="#233640" stroke-opacity=".09" stroke-width=".65"><title>(${x}, ${y}) mm · ${fixed(v)} μm</title></circle>`;
+  }).join("");
+  return `<figure class="map">
+    <h3>${label}</h3>
+    <svg viewBox="-112 -112 224 224" role="img" aria-label="${label}，单位微米">
+      <circle r="105.5" stroke="#bed0d5" stroke-width=".85" fill="#f8fbfb"/>
+      <path d="M-105 0H105M0-105V105" stroke="#ccdcdf" stroke-width=".65" stroke-dasharray="2 2"/>
+      ${marks}
+      <circle class="focus" r="8.7" fill="none" stroke="#102d39" stroke-width="1.3" pointer-events="none"/>
+    </svg>
+    <figcaption class="legend">${fixed(lo,3)}<i style="background:linear-gradient(90deg,${ramp.join(",")})"></i>${fixed(hi,3)}</figcaption>
+  </figure>`;
+}
+function showPoint(i) {
+  state.site = i;
+  $("site").value = String(i);
+  const w = wafers[state.wafer], m = state.A;
+  const [x,y] = sites[i];
+  document.querySelectorAll(".focus").forEach(ring => {
+    ring.setAttribute("cx",x);
+    ring.setAttribute("cy",-y);
+  });
+  $("obs").textContent = fixed(w.height[i]);
+  $("est").textContent = fixed(w[m][i]);
+  $("err").textContent = fixed(errors(w,m)[i]);
+}
+function renderMaps(selectWorst) {
+  const w = wafers[state.wafer], m = state.A;
+  const count = m==="A0" || m==="A1" ? 9 : 5;
+  const actual = w.height.slice(0,80+count);
+  const predicted = [...w[m],...actual.slice(80)];
+  const err = errors(w,m);
+  const extent = [Math.min(...actual,...predicted),Math.max(...actual,...predicted)];
+  $("maps").innerHTML = waferMap("实测高度",actual,heightRamp,...extent)
+    + waferMap("重建高度",predicted,heightRamp,...extent)
+    + waferMap("绝对误差",err,errorRamp,0,Math.max(...err));
+  $("local").textContent = fixed(mean(err));
+  showPoint(selectWorst ? argmax(err) : state.site);
+}
+
+function symbol(lot) {
+  const shape = {
+    8:'<circle r="5.3"/>', 9:'<rect x="-5" y="-5" width="10" height="10" rx="1"/>',
+    10:'<path d="M0 -7L6 5H-6Z"/>'
+  };
+  return `<g fill="${lotColor[lot]}" stroke="white" stroke-width="1">${shape[lot]}</g>`;
+}
+function renderScatter() {
+  const m = state.B, w = wafers[state.wafer];
+  const x = wafers.map(t => t.depth), y = wafers.map(t => t[m]);
+  const pad = .12;
+  // Preserve a wide predicted range for the full-trace outlier without collapsing x.
+  const xMin = Math.min(...x)-pad, xMax = Math.max(...x)+pad;
+  const yMin = Math.min(xMin,Math.min(...y)-pad), yMax = Math.max(xMax,Math.max(...y)+pad);
+  const X = v => 65 + 368*(v-xMin)/(xMax-xMin);
+  const Y = v => 328 - 300*(v-yMin)/(yMax-yMin);
+  const ticks = Array.from({length:5},(_,i) => {
+    const xt = xMin + i*(xMax-xMin)/4, yt = yMin + i*(yMax-yMin)/4;
+    return `<path d="M${X(xt)} 28V328 M65 ${Y(yt)}H433" stroke="#dce5e8"/>
+      <text class="tick" text-anchor="middle" x="${X(xt)}" y="349">${fixed(xt,2)}</text>
+      <text class="tick" text-anchor="end" x="56" y="${Y(yt)+4}">${fixed(yt,2)}</text>`;
+  }).join("");
+  const points = wafers.map((v,i) =>
+    `<g transform="translate(${X(x[i])} ${Y(y[i])})" data-wafer="${i}">
+      <title>${v.id} · 绝对误差 ${fixed(errors(v,m)[0])} μm</title>
+      <circle r="8" fill="transparent"/>${symbol(v.lot)}
+    </g>`).join("");
+  $("scatter").innerHTML = `<svg viewBox="0 0 464 391" role="img" aria-label="实测和预测平均硅刻蚀深度，虚线表示完全一致">
+    ${ticks}
+    <path d="M65 ${Y(xMin)}L433 ${Y(xMax)}" stroke="#647a84" stroke-width="1.4" stroke-dasharray="5 4"/>
+    ${points}
+    <circle cx="${X(w.depth)}" cy="${Y(w[m])}" r="9.5" stroke="#102d39" stroke-width="1.7" fill="none" pointer-events="none"/>
+    <text x="249" y="377" text-anchor="middle">实测均值 (μm)</text>
+    <text transform="translate(13 178) rotate(-90)" text-anchor="middle">预测均值 (μm)</text>
+  </svg>`;
+  $("lots").innerHTML = [8,9,10].map(l => `<span><svg width="14" height="14" viewBox="-7 -7 14 14">${symbol(l)}</svg>第 ${l} 批</span>`).join("")
+    + '<span class="muted">虚线为预测值 = 实测值</span>';
+  const all = methods("B").map(code => errors(w,code)[0]);
+  const max = Math.max(...all) || 1;
+  const bars = methods("B").map((code,i) =>
+    `<div class="row ${code===m ? "chosen" : ""}"><span>${code} ${names[code]}</span>
+    <div class="track"><i style="width:${100*all[i]/max}%"></i></div><b>${fixed(all[i])}</b></div>`).join("");
+  const values = [["实测",w.depth],["预测",w[m]],["绝对误差",errors(w,m)[0]]].map(([label,v]) =>
+    `<div><small>${label} (μm)</small><strong>${fixed(v)}</strong></div>`).join("");
+  const worst = argmax(wafers.map(t => errors(t,m)[0]));
+  $("detail").innerHTML = `
+    <div class="eyebrow">第 ${w.lot} 批 &nbsp; / &nbsp; ${m}</div>
+    <h3 class="mono">${w.id}</h3><div class="values">${values}</div>
+    <h3 style="font-size:15px">本片绝对误差 (μm)</h3>${bars}
+    <p class="muted">点击散点切换晶圆。${m} 的最大误差为 <b class="hot">${fixed(metrics[m].max)} μm</b>，出现在 <span class="mono">${wafers[worst].id}</span>。图中坐标范围随模型调整，所有晶圆均计入评分。</p>`;
+}
+
+function renderWafer(selectWorst=false) {
+  $("wafer").value = String(state.wafer);
+  if (state.task==="A") renderMaps(selectWorst);
+  else renderScatter();
+}
+function jumpWorst() {
+  state.wafer = argmax(wafers.map(w => Math.max(...errors(w,model()))));
+  renderWafer(true);
+}
+function changeModel(m) {
+  state[state.task] = m;
+  $("model").value = m;
+  renderSummary();
+  renderWafer();
+}
+function switchTask(task) {
+  state.task = task;
+  document.querySelectorAll("[data-task]").forEach(btn => btn.setAttribute("aria-pressed",btn.dataset.task===task));
+  $("a").hidden = task!=="A";
+  $("b").hidden = task!=="B";
+  $("model").innerHTML = methods(task).map(m => `<option value="${m}">${m} · ${names[m]}</option>`).join("");
+  $("model").value = model();
+  renderSummary();
+  renderWafer();
+}
+function selectWafer(i) {
+  state.wafer = (i+wafers.length)%wafers.length;
+  renderWafer();
+}
+$("wafer").innerHTML = wafers.map((w,i) => `<option value="${i}">${w.id} · 第 ${w.lot} 批</option>`).join("");
+$("site").innerHTML = sites.slice(0,80).map(([x,y],i) => `<option value="${i}">(${x}, ${y})</option>`).join("");
+$("model").onchange = e => changeModel(e.target.value);
+$("site").onchange = e => showPoint(Number(e.target.value));
+$("wafer").onchange = e => selectWafer(Number(e.target.value));
+$("prev").onclick = () => selectWafer(state.wafer-1);
+$("next").onclick = () => selectWafer(state.wafer+1);
+$("worst").onclick = jumpWorst;
+document.addEventListener("click",e => {
+  const el = e.target.closest("[data-task],[data-method],[data-site],[data-wafer]");
+  if (!el) return;
+  const d = el.dataset;
+  if (d.task) switchTask(d.task);
+  if (d.method) {
+    changeModel(d.method);
+    document.querySelector(`[data-method="${d.method}"]`).focus({preventScroll:true});
+  }
+  if (d.site) showPoint(Number(d.site));
+  if (d.wafer) selectWafer(Number(d.wafer));
+});
+switchTask("A");
+jumpWorst();
+</script>
+</body>
+</html>

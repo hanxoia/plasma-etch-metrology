@@ -4,7 +4,7 @@ Reconstruct wafer step heights from sparse measurements and estimate mean silico
 
 **[打开交互演示](https://hanxoia.github.io/plasma-etch-metrology/)**　·　[误差分析](docs/analysis.md)　·　[复现实验](#复现实验)　·　[单片预测](#单片预测)　·　[数据来源](data/README.md)
 
-**误差降了，哪些晶圆反而变差？** 同一组留出的 23 片晶圆上，A 采用按测点独立降权的稳健回归，22 片改善。B 在日志统计中保留工艺前后的变化，16 片改善，但第 8 批平均误差上升。两项研究均保留全部失败样本。
+**误差降了，哪些晶圆反而变差？** 同一组留出的 23 片晶圆上，A 采用按测点独立降权的稳健回归，22 片改善。B 在日志统计中保留工艺有效段前后两半的变化，16 片改善，但第 8 批平均误差上升。两项研究均保留全部失败样本。
 
 ![横轴为按批次排列的晶圆，每根线是同一片新旧模型的误差差值](docs/results/paired.png)
 

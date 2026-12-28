@@ -77,6 +77,6 @@ predictions = spatial.predict(train, observed, model="A5")
 print(predictions.head())
 ```
 
-复核最大误差时，可在同一环境中运行 `spatial.worst_case(wafer, spatial.evaluate(wafer, holdout=True))`。返回值包括原点、相邻一格内的全部实测读数和相应训练折的同位置统计。
+复核最大误差时，可在同一环境中运行 `spatial.worst_case(wafer, spatial.evaluate(wafer, holdout=True), model="A5")`。A5 最大误差应约为 0.94036 μm。仓库的 `A_failure_test.json` 保留原版 A1（0.96980 μm）。返回值包括原点、相邻一格内的全部实测读数和相应训练折的同位置统计。
 
 [实现](../src/spatial.py) · [单元与回归测试](../tests/test_spatial.py) · [返回项目主页](../README.md)

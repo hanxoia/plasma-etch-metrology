@@ -55,6 +55,10 @@ def run(directory=DATA, out=Path("results"), holdout=False, render=True):
             save(frame, out / (f"{name}.csv" if test else f"{name}_dev.csv"))
         a = spatial.evaluate(survey, test)
         b = process.evaluate(labels, features, test)
+        probes = spatial.probe_sensitivity(survey, test)
+        channels = process.channel_ablation(labels, features, test)
+        save(probes, out / f"A_probes_{tag}.csv")
+        save(channels, out / f"B_channels_{tag}.csv")
         save(a, out / f"A_{tag}.csv")
         save(b, out / f"B_{tag}.csv")
         scores = pd.concat([a[b.columns], b], ignore_index=True)
@@ -74,7 +78,9 @@ def run(directory=DATA, out=Path("results"), holdout=False, render=True):
             plots.scatter(b, out / f"B_scatter_{tag}.png")
             if test:
                 from .explorer import build_explorer
-                build_explorer(survey, a, b, out / "index.html")
+                plots.paired(a, b, out / "paired.png")
+                build_explorer(survey, a, b, out / "index.html",
+                               probes=probes, channels=channels)
     print(f"\nOutputs: {out}")
 
 

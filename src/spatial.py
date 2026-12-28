@@ -19,6 +19,9 @@ MODELS = {
     "A1": (NINE, "ridge"),
     "A2": (FIVE, "ridge"),
     "A3": (FIVE, "template"),
+    "A4": (NINE, "weak"),
+    "A5": (NINE, "robust_weak"),
+    "A6": (NINE, "robust"),
 }
 
 
@@ -54,6 +57,35 @@ def _lots(rows: pd.DataFrame, keys: pd.Index) -> np.ndarray:
     return groups.first().loc[keys].to_numpy(dtype=int)
 
 
+def _huber_ridge(x, y, query, alpha):
+    """Fit independent robust regressions at all target sites in parallel."""
+    # A common offset per input and output keeps the unpenalized intercept stable.
+    center = x.mean(axis=0)
+    design = np.column_stack([x - center, np.ones(len(x))])
+    test = np.column_stack([query - center, np.ones(len(query))])
+    penalty = np.eye(design.shape[1]) * alpha
+    penalty[-1, -1] = 0
+    level = y.mean(axis=0)
+    target = y - level
+    coef = np.linalg.solve(design.T @ design + penalty, design.T @ target)
+    residual = target - design @ coef
+    mad = np.median(abs(residual - np.median(residual, axis=0)), axis=0)
+    cutoff = np.maximum(1e-6, 1.345 * 1.4826 * mad)
+    for _ in range(40):
+        # Each target downweights its own residuals. No wafer or label is removed.
+        weight = cutoff / np.maximum(cutoff, abs(residual))
+        weighted_t = design.T[None, :, :] * weight.T[:, None, :]
+        lhs = weighted_t @ design + penalty
+        rhs = weighted_t @ target.T[:, :, None]
+        update = np.linalg.solve(lhs, rhs)[:, :, 0].T
+        change = np.max(abs(update - coef))
+        coef = update
+        if change < 1e-9:
+            break
+        residual = target - design @ coef
+    return level + test @ coef
+
+
 def _reconstruct(train: pd.DataFrame, observed: pd.DataFrame, model: str) -> np.ndarray:
     sites, method = MODELS[model]
     x = train.loc[:, list(sites)].to_numpy(dtype=float)
@@ -62,7 +94,10 @@ def _reconstruct(train: pd.DataFrame, observed: pd.DataFrame, model: str) -> np.
     if method == "template":
         offset = (query - x.mean(axis=0)).mean(axis=1, keepdims=True)
         return y.mean(axis=0) + offset
-    return Ridge(alpha=1.0, fit_intercept=True).fit(x, y).predict(query)
+    alpha = 0.01 if method.endswith("weak") else 1.0
+    if method.startswith("robust"):
+        return _huber_ridge(x, y, query, alpha)
+    return Ridge(alpha=alpha, fit_intercept=True).fit(x, y).predict(query)
 
 
 def _long(keys: pd.Index, estimates: np.ndarray) -> pd.DataFrame:
@@ -92,7 +127,7 @@ def predict(train: pd.DataFrame, observed: pd.DataFrame, model: str = "A1") -> p
 
 
 def evaluate(wafer: pd.DataFrame, holdout: bool = False) -> pd.DataFrame:
-    """Score A0–A3 on the same 80 hidden sites in every evaluation wafer."""
+    """Score all methods on the same 80 hidden sites in every evaluation wafer."""
     full = _heights(wafer, GRID)
     lots = _lots(wafer, full.index)
     frames = []
@@ -133,3 +168,39 @@ def worst_case(wafer: pd.DataFrame, scores: pd.DataFrame, model: str = "A1") -> 
         for i, j in GRID if 0 < max(abs(i - x), abs(j - y)) <= 19
     ]
     return case
+
+
+def probe_sensitivity(wafer, holdout=False, models=("A1", "A4", "A5", "A6"), shift=0.1):
+    """Perturb one observed site at a time in both directions after splitting."""
+    if not np.isfinite(shift) or shift <= 0:
+        raise ValueError("shift must be positive and finite")
+    full = _heights(wafer, GRID)
+    lots = _lots(wafer, full.index)
+    rows = []
+    for tr, te in splits(lots, holdout):
+        for model in models:
+            sites, _ = MODELS[model]
+            observed = full.iloc[te].loc[:, list(sites)]
+            # Fit just once for all counterfactuals within a fold.
+            blocks = [observed]
+            for site in sites:
+                for offset in (shift, -shift):
+                    changed = observed.copy()
+                    changed[site] += offset
+                    blocks.append(changed)
+            pred = _reconstruct(full.iloc[tr], pd.concat(blocks), model)
+            pred = pred.reshape(len(blocks), len(te), len(TARGETS))
+            truth = full.iloc[te].loc[:, list(TARGETS)].to_numpy()
+            for i, (x, y) in enumerate(sites):
+                perturbed = pred[1+2*i:3+2*i]
+                change = abs(perturbed - pred[0])
+                rows.append(dict(model=model, x_mm=x, y_mm=y, shift_um=shift,
+                                 n=change.size, change=change.sum(), max_change=change.max(),
+                                 error=abs(perturbed - truth).sum()))
+    result = pd.DataFrame(rows).groupby(
+        ["model", "x_mm", "y_mm", "shift_um"], as_index=False
+    ).agg(n=("n", "sum"), change=("change", "sum"), max_change=("max_change", "max"),
+          error=("error", "sum"))
+    result["mean_change"] = result.pop("change") / result.n
+    result["mae"] = result.pop("error") / result.n
+    return result

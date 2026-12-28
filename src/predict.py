@@ -63,7 +63,7 @@ def main(argv=None):
         description=__doc__,
         epilog=(
             "A requires experiment_key, X, Y and stepheight in micrometres "
-            "(9 sites for A0/A1, 5 for A2/A3). B requires experiment_key, "
+            "(5 sites for A2/A3, 9 otherwise). B requires experiment_key, "
             f"time_s and {', '.join(process.SENSORS)}. The phase column is optional."
         ),
     )

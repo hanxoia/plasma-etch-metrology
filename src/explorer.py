@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import process, spatial
+
 
 def _pack(wafer: pd.DataFrame, a: pd.DataFrame, b: pd.DataFrame) -> dict:
     """Align by wafer and site, including when prediction tables are shuffled."""
@@ -30,8 +32,8 @@ def _pack(wafer: pd.DataFrame, a: pd.DataFrame, b: pd.DataFrame) -> dict:
     b_keys = [key, "model"]
     a_long = a.set_index(a_keys, verify_integrity=True)
     b_long = b.set_index(b_keys, verify_integrity=True)
-    if len(a_long) != len(keys) * 4 * 80 or len(b_long) != len(keys) * 4:
-        raise ValueError("The explorer requires all four methods for each task")
+    if len(a_long) != len(keys) * len(spatial.MODELS) * 80 or len(b_long) != len(keys) * len(process.MODELS):
+        raise ValueError("The explorer requires all methods for each task")
 
     def checked_pred(rows: pd.DataFrame, truth: np.ndarray, lot: int) -> list:
         if not rows.lot.eq(lot).all() or not np.allclose(rows.true, truth, rtol=0, atol=1e-7):
@@ -47,19 +49,24 @@ def _pack(wafer: pd.DataFrame, a: pd.DataFrame, b: pd.DataFrame) -> dict:
         height = ordered.stepheight.to_numpy(dtype=float)
         depth = float(ordered.si_etch.mean())
         record = {"id": str(name), "lot": lot, "height": height.tolist(), "depth": depth}
-        for i in range(4):
-            aa = a_long.loc[[(name, f"A{i}", x, y) for x, y in targets]]
-            bb = b_long.loc[[(name, f"B{i}")]]
-            record[f"A{i}"] = checked_pred(aa, height[:80], lot)
-            record[f"B{i}"] = checked_pred(bb, np.array([depth]), lot)[0]
+        for model in spatial.MODELS:
+            aa = a_long.loc[[(name, model, x, y) for x, y in targets]]
+            record[model] = checked_pred(aa, height[:80], lot)
+        for model in process.MODELS:
+            bb = b_long.loc[[(name, model)]]
+            record[model] = checked_pred(bb, np.array([depth]), lot)[0]
         records.append(record)
     return {"sites": targets + inputs, "wafers": records}
 
 
-def build_explorer(wafer: pd.DataFrame, a: pd.DataFrame, b: pd.DataFrame, out: Path) -> None:
+def build_explorer(wafer: pd.DataFrame, a: pd.DataFrame, b: pd.DataFrame, out: Path,
+                   *, probes: pd.DataFrame, channels: pd.DataFrame) -> None:
     """Render one UTF-8 HTML file with inline SVG, styles, scripts and holdout data."""
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
-    payload = json.dumps(_pack(wafer, a, b), separators=(",", ":"), allow_nan=False)
+    report = _pack(wafer, a, b)
+    report["probes"] = probes.to_dict("records")
+    report["channels"] = channels[channels.omitted != "none"].to_dict("records")
+    payload = json.dumps(report, separators=(",", ":"), allow_nan=False)
     html = template.replace("__HOLDOUT_DATA__", payload.replace("<", r"\u003c"))
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)

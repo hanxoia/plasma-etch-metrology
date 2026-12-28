@@ -148,3 +148,44 @@ def scatter(b, path):
         fig.text(left, .065, f"MAE   {df.abs_error.mean():.4f} µm", color=TEAL, weight="bold", fontsize=11)
         fig.text(left, .009, f"Max   {worst.abs_error:.3f} µm   /   {worst.experiment_key}", color=SLATE, fontsize=9.4)
     finish(fig, path)
+
+
+def paired(a, b, path):
+    """One dot per wafer. Each row compares the exact same measurements."""
+    fig, axes = plt.subplots(2, 1, figsize=(11.8, 5.7), sharex=True)
+    fig.subplots_adjust(hspace=.64, top=.83, bottom=.13, left=.095, right=.98)
+    fig.text(.022, .968, "Where does the error fall?", weight="bold", fontsize=18)
+    fig.text(.975, .975, "23 held-out wafers   /   error before − after   /   µm",
+             ha="right", fontsize=11, color=SLATE)
+    for ax, scores, base, new, title in [
+        (axes[0], a, "A1", "A5", "A    Step height   ·   80-site MAE"),
+        (axes[1], b, "B2", "B4", "B    Etch depth   ·   absolute error"),
+    ]:
+        table = scores.groupby(["lot", "experiment_key", "model"]).abs_error.mean().unstack()
+        gain = (table[base] - table[new]).to_numpy()
+        x = np.arange(len(table))
+        colors = np.where(gain > 0, TEAL, "#c24920")
+        ax.axhline(0, lw=1, color=INK)
+        ax.vlines(x, 0, gain, linewidth=2.2, colors=colors)
+        ax.scatter(x, gain, c=colors, s=46, zorder=3)
+        ax.set_ylabel("Gain (µm)")
+        ax.set_xlim(-.6, len(gain) - .4)
+        ax.set_ylim(min(gain.min()*1.2, -gain.max()*.14), gain.max()*1.25)
+        ax.set_title(f"{title}    /    {base} → {new}", loc="left", fontsize=12, pad=9)
+        ax.set_title(f"{(gain > 0).sum()} of {len(gain)} improved", loc="right",
+                     fontsize=11, color=TEAL, pad=9)
+        ax.spines["bottom"].set_visible(False)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(length=0)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", color="#e4eced")
+        lots = table.index.get_level_values("lot")
+        for lot in lots.unique():
+            where = x[lots == lot]
+            if lot != lots[0]:
+                ax.axvline(where.min() - .5, color="#9db1bb", lw=.8, ls="--")
+            if ax == axes[1]:
+                ax.text(where.mean(), -.31, f"Lot {lot}", ha="center",
+                        transform=ax.get_xaxis_transform(), weight="bold")
+        ax.set_xticks(x, [key[-2:] for _, key in table.index], fontsize=9)
+    finish(fig, path)

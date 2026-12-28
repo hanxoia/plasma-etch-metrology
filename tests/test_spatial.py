@@ -40,7 +40,7 @@ def test_template_shifts_all_targets_by_one(wafer):
     np.testing.assert_allclose(result.pred, truth.stepheight + 1)
 
 
-@pytest.mark.parametrize("model", ["A0", "A1", "A2", "A3"])
+@pytest.mark.parametrize("model", list(spatial.MODELS))
 def test_sparse_inference_is_keyed(wafer, model):
     train = wafer[wafer.lot_number <= 7]
     sites, _ = spatial.MODELS[model]
@@ -74,17 +74,17 @@ def test_reject_bad_survey(wafer):
 @pytest.mark.parametrize(
     "holdout,n,mae,worst,n_train",
     [
-        (False, 65, [0.104984, 0.064194, 0.069475, 0.103344], "2024-08-01_07", 55),
-        (True, 23, [0.085076, 0.051241, 0.054418, 0.083538], "2024-08-22_04", 65),
+        (False, 65, [0.104984, 0.064194, 0.069475, 0.103344, 0.053575, 0.039094, 0.060395], "2024-08-01_07", 55),
+        (True, 23, [0.085076, 0.051241, 0.054418, 0.083538, 0.045640, 0.035269, 0.047567], "2024-08-22_04", 65),
     ],
 )
 def test_frozen_protocol(wafer, holdout, n, mae, worst, n_train):
     scores = spatial.evaluate(wafer, holdout)
-    assert len(scores) == 4 * 80 * n
+    assert len(scores) == 7 * 80 * n
     assert scores.experiment_key.nunique() == n
     assert set(scores.lot) == (set(range(8, 11)) if holdout else set(range(1, 8)))
     assert not scores.duplicated(["model", "experiment_key", "x_mm", "y_mm"]).any()
-    assert scores.groupby(["experiment_key", "x_mm", "y_mm"]).size().eq(4).all()
+    assert scores.groupby(["experiment_key", "x_mm", "y_mm"]).size().eq(7).all()
     np.testing.assert_allclose(scores.groupby("model").abs_error.mean(), mae, atol=1e-6)
     case = spatial.worst_case(wafer, scores)
     assert case["experiment_key"] == worst

@@ -69,7 +69,7 @@ def test_public_input_contract(tables):
     assert labels.missing.sum() == 157
     assert labels.missing.gt(0).sum() == 20
     assert labels.iloc[0].depth_um == pytest.approx(44.288991, abs=1e-6)
-    assert features.shape == (96, 49)
+    assert features.shape == (96, 61)
     assert np.isfinite(features[process.FEATURES]).all().all()
     assert audit.status.value_counts().to_dict() == {"matched": 88, "log_only": 8}
     assert audit.gaps_gt_0p3s.gt(0).sum() == 69
@@ -90,7 +90,7 @@ def test_hand_computed_pressure(signals, tables):
 def test_feature_whitelist_and_keys(tables):
     labels, features, _ = tables
     for extra in ("depth_um", "active__si_etch__mean"):
-        with pytest.raises(ValueError, match="48 sensor"):
+        with pytest.raises(ValueError, match="60 sensor"):
             process.evaluate(labels, features.assign(**{extra: 1}))
     with pytest.raises(pd.errors.MergeError):
         process.evaluate(labels, pd.concat([features, features.iloc[:1]]))
@@ -101,7 +101,7 @@ def test_feature_whitelist_and_keys(tables):
 def test_dev_is_keyed_and_independent_of_test_labels(tables):
     labels, features, _ = tables
     dev = process.evaluate(labels, features)
-    assert dev.groupby("model").size().tolist() == [65] * 4
+    assert dev.groupby("model").size().tolist() == [65] * 6
     assert set(dev.lot) == set(range(1, 8))
     assert not dev.duplicated(["model", "experiment_key"]).any()
     altered = labels.copy()
@@ -117,12 +117,12 @@ def test_dev_is_keyed_and_independent_of_test_labels(tables):
 def test_holdout_and_missing_site_diagnostic(tables):
     labels, features, _ = tables
     test = process.evaluate(labels, features, holdout=True)
-    assert test.groupby("model").size().tolist() == [23] * 4
+    assert test.groupby("model").size().tolist() == [23] * 6
     assert set(test.lot) == {8, 9, 10}
     assert not test.duplicated(["model", "experiment_key"]).any()
     np.testing.assert_allclose(
         test.groupby("model").abs_error.mean(),
-        [0.298414, 0.693416, 0.147626, 0.171918], atol=1e-6,
+        [0.298414, 0.693416, 0.147626, 0.171918, 0.132567, 0.265594], atol=1e-6,
     )
     sensitivity = process.missing_sensitivity(labels, test)
     assert sensitivity.loc[sensitivity.group == "interpolated", "n"].eq(2).all()

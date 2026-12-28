@@ -6,21 +6,24 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .evaluation import splits
+from .evaluation import metrics, splits
 
 KEY = "experiment_key"
 SENSORS = (
     "Gas4Flow", "Gas5Flow", "Pressure", "SourceRFLoadPower",
     "PlatenRFLoadPower", "PlatenDcBias",
 )
-SEGMENTS = ("all", "active", "etch", "pass")
+SEGMENTS = ("all", "active", "etch", "pass", "drift")
 FEATURES = [
     f"{segment}__{sensor}__{stat}"
     for segment in SEGMENTS
     for sensor in SENSORS
     for stat in ("mean", "std")
 ]
-MODELS = {"B0": (), "B1": ("all",), "B2": ("active",), "B3": ("etch", "pass")}
+MODELS = {
+    "B0": (), "B1": ("all",), "B2": ("active",), "B3": ("etch", "pass"),
+    "B4": ("active", "drift"), "B5": ("drift",),
+}
 
 
 def _check_table(frame, numeric):
@@ -110,6 +113,10 @@ def extract_features(signals: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]
             for sensor, column in zip(SENSORS, subset.T):
                 row[f"{segment}__{sensor}__mean"] = column.mean()
                 row[f"{segment}__{sensor}__std"] = column.std(ddof=0)
+        early, late = np.array_split(readings[masks["active"]], 2)
+        for sensor, a, b in zip(SENSORS, early.T, late.T):
+            row[f"drift__{sensor}__mean"] = b.mean() - a.mean()
+            row[f"drift__{sensor}__std"] = b.std(ddof=0) - a.std(ddof=0)
         features.append(row)
         audit.append({
             KEY: key,
@@ -143,7 +150,7 @@ def prepare(
 
 def _paired(labels, features):
     if set(features.columns) != {KEY, *FEATURES}:
-        raise ValueError("Only experiment_key and the 48 sensor statistics are allowed")
+        raise ValueError("Only experiment_key and the 60 sensor statistics are allowed")
     _check_table(features, FEATURES)
     _check_table(labels, ["lot", "depth_um"])
     paired = labels[[KEY, "lot", "depth_um"]].merge(
@@ -154,13 +161,16 @@ def _paired(labels, features):
     return paired
 
 
-def _fit_predict(train, query, model):
+def _fit_predict(train, query, model, omit=None):
     if model not in MODELS:
         raise ValueError(f"Unknown model {model}")
     y = train["depth_um"].to_numpy()
     if model == "B0":
         return np.full(len(query), y.mean())
-    cols = [name for name in FEATURES if name.split("__")[0] in MODELS[model]]
+    cols = [
+        name for name in FEATURES
+        if name.split("__")[0] in MODELS[model] and name.split("__")[1] != omit
+    ]
     pipeline = make_pipeline(StandardScaler(), Ridge(alpha=1.0))
     return pipeline.fit(train[cols], y).predict(query[cols])
 
@@ -168,7 +178,7 @@ def _fit_predict(train, query, model):
 def evaluate(
     labels: pd.DataFrame, features: pd.DataFrame, holdout: bool = False
 ) -> pd.DataFrame:
-    """Refit all four estimators for each split and retain each prediction."""
+    """Refit all estimators for each split and retain each prediction."""
     paired = _paired(labels, features)
     rows = []
     for tr, te in splits(paired["lot"].to_numpy(), holdout):
@@ -213,3 +223,24 @@ def missing_sensitivity(labels: pd.DataFrame, predictions: pd.DataFrame) -> pd.D
         observed_mae_um=("observed_mae_um", "mean"),
         mean_abs_label_shift_um=("mean_abs_label_shift_um", "mean"),
     )
+
+
+def channel_ablation(labels, features, holdout=False):
+    """Drop a channel after phase detection, then refit B4 in each training fold."""
+    paired = _paired(labels, features)
+    rows = []
+    for tr, te in splits(paired["lot"].to_numpy(), holdout):
+        train, test = paired.iloc[tr], paired.iloc[te]
+        for omit in (None, *SENSORS):
+            pred = _fit_predict(train, test, "B4", omit)
+            rows.append(test[[KEY, "lot"]].assign(
+                omitted=omit or "none", true=test["depth_um"], pred=pred
+            ))
+    scores = pd.concat(rows)
+    reports = []
+    for lot, group in [("pooled", scores), *scores.groupby("lot")]:
+        by_sensor = {k: metrics(v) for k, v in group.groupby("omitted")}
+        for sensor, result in by_sensor.items():
+            reports.append(dict(lot=lot, omitted=sensor, **result,
+                                delta_mae=result["mae"] - by_sensor["none"]["mae"]))
+    return pd.DataFrame(reports)

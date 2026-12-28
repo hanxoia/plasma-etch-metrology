@@ -159,6 +159,24 @@ footer {padding:4px 0 22px;color:var(--dim);font-size:12px}
   .side .row {grid-template-columns:99px 1fr 60px}
   .side .row b {font-size:13px}
 }
+.stress {display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.stress>div {min-width:0}
+.stress h2 {margin:3px 0 8px}
+.stress p {margin-top:9px}
+.stress label,.stress select {font-size:13px}
+#slices {display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+#slices button {background:#f3f7f7;padding:6px 10px;border-radius:7px;font-size:14px}
+#slices button[aria-pressed=true] {background:var(--teal);color:white}
+#pairedBars {display:grid;grid-template-columns:repeat(23,1fr);height:106px;margin:15px 0 4px;gap:3px;
+  background:linear-gradient(transparent 49.5%,#8da9a7 49.5% 50.5%,transparent 50.5%)}
+#pairedBars button {position:relative}
+#pairedBars button[aria-pressed=true] {outline:1px solid var(--ink);background:#eaf3f544}
+#pairedBars i {position:absolute;left:14%;width:72%;border-radius:2px}
+#checks {margin:12px 0;display:grid;gap:7px}
+.testLine {display:grid;grid-template-columns:144px minmax(50px,1fr) 62px;align-items:center;gap:7px;font:13px var(--mono)}
+.testLine b {text-align:right}
+.testLine .track i {background:var(--teal)}
+@media(max-width:800px) {.stress {grid-template-columns:1fr;gap:20px} .testLine {font-size:12px;grid-template-columns:128px 1fr 56px}}
 @media print {
   body {background:white}
   header,button.action,.arrows {display:none}
@@ -236,6 +254,23 @@ footer {padding:4px 0 22px;color:var(--dim);font-size:12px}
       <div class="side" id="detail"></div>
     </div>
   </section>
+  <section class="card compare stress">
+    <div>
+      <div class="eyebrow">01　/　逐片比较</div>
+      <h2 id="gainTitle"></h2>
+      <div id="pairedBars" aria-label="逐片误差改善，正值为改善"></div>
+      <div class="flex between muted" style="font-size:12px"><span>第 8 批 · 10 片</span><span>第 9 批 · 9 片</span><span>第 10 批 · 4 片</span></div>
+      <p id="pairText" aria-live="polite"></p>
+      <div id="slices"></div>
+    </div>
+    <div>
+      <div class="eyebrow">02　/　敏感性实验</div>
+      <h2 id="stressTitle"></h2>
+      <div class="flex"><label for="scenario" id="scenarioLabel"></label><select id="scenario"></select></div>
+      <div id="checks"></div>
+      <p class="muted" id="checkText"></p>
+    </div>
+  </section>
   <section class="card compare">
     <div class="flex between">
       <h2>固定留出集对照</h2>
@@ -269,13 +304,15 @@ footer {padding:4px 0 22px;color:var(--dim);font-size:12px}
 
 "use strict";
 const $ = id => document.getElementById(id);
-const {sites,wafers} = JSON.parse($("payload").textContent);
+const {sites,wafers,probes,channels} = JSON.parse($("payload").textContent);
 const names = {
   A0:"9 点模板", A1:"9 点岭回归", A2:"5 点岭回归", A3:"5 点模板",
-  B0:"训练片均值", B1:"全程", B2:"有效段合并", B3:"有效段分开"
+  A4:"9 点弱正则", A5:"9 点稳健弱正则", A6:"9 点稳健回归",
+  B0:"训练片均值", B1:"全程", B2:"有效段合并", B3:"有效段分开", B4:"合并加漂移", B5:"仅漂移"
 };
 const lotColor = {8:"#007a72", 9:"#4e5ba4", 10:"#b4481e"};
-const state = {task:"A", A:"A1", B:"B2", wafer:0, site:0};
+const state = {task:"A", A:"A5", B:"B4", wafer:0, site:0};
+const inputCount = m => ["A2","A3"].includes(m) ? 5 : 9;
 const model = () => state[state.task];
 const methods = task => Object.keys(names).filter(key => key[0] === task);
 const mean = values => values.reduce((sum,x) => sum + x,0) / values.length;
@@ -297,10 +334,10 @@ function summarize(m) {
 const metrics = Object.fromEntries(Object.keys(names).map(m => [m,summarize(m)]));
 function renderSummary() {
   const m = model(), isA = state.task === "A";
-  const k = ["A0","A1"].includes(m) ? 9 : 5;
+  const k = inputCount(m);
   $("title").textContent = isA ? `从 ${k} 个测点重建晶圆台阶高度` : "从设备日志估计硅刻蚀深度";
   $("lead").textContent = isA
-    ? "在同一张 89 点量测表上模拟稀疏采样，四种方案都只评估相同的 80 个隐藏点。"
+    ? "在同一张 89 点量测表上模拟稀疏采样，所有方案都只评估相同的 80 个隐藏点。"
     : "用设备日志估计每片晶圆的 89 点平均硅刻蚀深度。新片量测只用于评分。";
   const {mae,rmse,max} = metrics[m];
   $("stats").innerHTML = [["MAE",mae],["RMSE",rmse],["最大误差",max]].map(([label,value]) =>
@@ -319,8 +356,8 @@ function renderSummary() {
     ? `<b>平均精度与极端误差。</b> 9 点岭回归的 MAE 比 9 点模板${change(A1.mae,A0.mae)}，${improved} 片晶圆的片内 MAE 有所降低。最大误差则从 ${fixed(A0.max)} μm 变为 ${fixed(A1.max)} μm。点击“定位最大误差”可查看当前方案偏差最大的测点。`
     : `<b>分阶段是否有益？</b> B3 和 B2 使用相同的有效采样行。分开统计后，特征数从 12 增至 24，总体 MAE ${change(B3.mae,B2.mae)}。单看第 10 批，MAE ${change(B3.lot[2],B2.lot[2])}，该批只有 4 片。`;
   $("method").textContent = isA
-    ? "模板法用新片已知点相对训练片均值的平均偏移修正空间模板。多输出岭回归直接使用 μm 单位的输入，正则化强度为 1。5 点方案舍去四个对角点，空位不计分。方块表示输入点，预测图沿用输入实测值。前两图共用本片色标，误差图色标从零到本片最大值。图上只显示离散点位，横向往右为 +X，纵向往上为 +Y。"
-    : "B0 始终输出训练片均值。B1–B3 对六路信号提取均值和总体标准差，使用训练集标准化及岭回归。有效段根据功率和流量阈值近似划分。96 片日志中有 88 片可配对。深度标签包含由原作者插值的氧化层厚度带来的不确定性。";
+    ? "模板法用新片已知点相对训练片均值的平均偏移修正空间模板。多输出岭回归直接使用 μm 单位的输入，A1/A6 的正则化强度为 1，A4/A5 为 0.01，A5/A6 按各目标残差作 Huber 降权。5 点方案舍去四个对角点，空位不计分。方块表示输入点，预测图沿用输入实测值。前两图共用本片色标，误差图色标从零到本片最大值。图上只显示离散点位，横向往右为 +X，纵向往上为 +Y。"
+    : "B0 始终输出训练片均值。B1–B3 对六路信号提取均值和总体标准差，使用训练集标准化及岭回归。B4 另加有效段后半相对前半的均值与标准差变化，B5 仅保留变化。有效段根据功率和流量阈值近似划分。96 片日志中有 88 片可配对。深度标签包含由原作者插值的氧化层厚度带来的不确定性。";
 }
 
 // The first two maps share a linear scale. The error scale is local to this wafer.
@@ -370,7 +407,7 @@ function showPoint(i) {
 }
 function renderMaps(selectWorst) {
   const w = wafers[state.wafer], m = state.A;
-  const count = m==="A0" || m==="A1" ? 9 : 5;
+  const count = inputCount(m);
   const actual = w.height.slice(0,80+count);
   const predicted = [...w[m],...actual.slice(80)];
   const err = errors(w,m);
@@ -434,7 +471,50 @@ function renderScatter() {
     <p class="muted">点击散点切换晶圆。${m} 的最大误差为 <b class="hot">${fixed(metrics[m].max)} μm</b>，出现在 <span class="mono">${wafers[worst].id}</span>。图中坐标范围随模型调整，所有晶圆均计入评分。</p>`;
 }
 
+function renderPairs() {
+  const isA = state.task==="A";
+  const [base,updated] = isA ? ["A1","A5"] : ["B2","B4"];
+  const gain = wafers.map(w => mean(errors(w,base)) - mean(errors(w,updated)));
+  const extent = Math.max(...gain.map(Math.abs)) || 1;
+  $("gainTitle").textContent = base+" → "+updated+"　"+gain.filter(g=>g>0).length+" / 23 片改善";
+  $("pairedBars").innerHTML = gain.map((g,i) => {
+    const label=wafers[i].id+" · 误差变化 "+fixed(-g,5)+" μm";
+    const style=(g>0?"bottom:50%;background:var(--teal)":"top:50%;background:var(--heat)")+";height:"+Math.max(1.8,46*Math.abs(g)/extent)+"%";
+    return '<button data-wafer="'+i+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(state.wafer===i)+'"><i style="'+style+'"></i></button>';
+  }).join("");
+  const w=wafers[state.wafer];
+  $("pairText").textContent = w.id+"　"+(isA?"片内 MAE":"绝对误差")+" "+fixed(mean(errors(w,base)),5)+" → "+fixed(mean(errors(w,updated)),5)+" μm。点柱子切换晶圆，向上为改善，向下为退步。";
+  $("slices").innerHTML = [base,updated].map(m=>'<button data-method="'+m+'" aria-pressed="'+(model()===m)+'">查看 '+m+'</button>').join("")+
+    '<button data-wafer="'+gain.indexOf(Math.min(...gain))+'">退步最多的晶圆 ↗</button>';
+}
+function setScenario() {
+  const isA=state.task==="A";
+  $("stressTitle").textContent=isA ? "给一个输入点加上 ±0.1 μm 偏差" : "删掉一路统计特征，再训练 B4";
+  $("scenarioLabel").textContent=isA ? "偏移位置 (mm)" : "评分范围";
+  const options = isA ? sites.slice(80).map(([x,y])=>"("+x+", "+y+")") : ["全部 23 片","第 8 批","第 9 批","第 10 批"];
+  $("scenario").innerHTML = options.map((o,i)=>'<option value="'+i+'">'+o+'</option>').join("");
+  $("scenario").value=isA?"3":"0";
+  renderChecks();
+}
+function renderChecks() {
+  const isA=state.task==="A", i=Number($("scenario").value);
+  let rows;
+  if (isA) {
+    const [x,y]=sites[80+i];
+    rows=probes.filter(p=>p.x_mm===x && p.y_mm===y).map(p=>[p.model+" "+names[p.model],p.mae]);
+    $("checkText").textContent="每个位置分别加、减 0.1 μm，合并两次的 3,680 个绝对误差求 MAE（μm）。这是人为偏差测试。对比 A5 和 A6，观察减弱正则化的代价。";
+  } else {
+    const lot=["pooled",8,9,10][i];
+    const reference=i===0 ? metrics.B4.mae : metrics.B4.lot[i-1];
+    rows=[["保留全部",reference],...channels.filter(c=>c.lot===lot).map(c=>[c.omitted,c.mae])];
+    $("checkText").textContent="条长为重训后的 MAE（μm），越短越好。先固定分段，再移除该通道的四项统计量。分段仍使用功率与流量，不能据此断言传感器可停用。";
+  }
+  const max=Math.max(...rows.map(r=>r[1]));
+  $("checks").innerHTML=rows.map(([label,v])=>'<div class="testLine"><span>'+label+'</span><div class="track"><i style="width:'+100*v/max+'%"></i></div><b>'+fixed(v,5)+'</b></div>').join("");
+}
+$("scenario").onchange=renderChecks;
 function renderWafer(selectWorst=false) {
+  renderPairs();
   $("wafer").value = String(state.wafer);
   if (state.task==="A") renderMaps(selectWorst);
   else renderScatter();
@@ -451,6 +531,7 @@ function changeModel(m) {
 }
 function switchTask(task) {
   state.task = task;
+  setScenario();
   document.querySelectorAll("[data-task]").forEach(btn => btn.setAttribute("aria-pressed",btn.dataset.task===task));
   $("a").hidden = task!=="A";
   $("b").hidden = task!=="B";
@@ -478,7 +559,7 @@ document.addEventListener("click",e => {
   if (d.task) switchTask(d.task);
   if (d.method) {
     changeModel(d.method);
-    document.querySelector(`[data-method="${d.method}"]`).focus({preventScroll:true});
+    document.querySelector(`#table [data-method="${d.method}"]`).focus({preventScroll:true});
   }
   if (d.site) showPoint(Number(d.site));
   if (d.wafer) selectWafer(Number(d.wafer));

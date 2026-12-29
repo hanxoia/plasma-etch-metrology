@@ -75,13 +75,13 @@ $$
 
 **反例**　旧版固定评分一次性留出 8–10 批，B4 比 B2 低 10.20%。只从评分里排除第 9 批，改善变成退步 7.34%。逐批前推且标签及时返回时改善为 2.02%。窗口和样本都变了，这三个数字回答不同问题。
 
-**追问　降低 MAE 就更适合放行吗？**　切换到晚一批、模拟容差 0.2 μm。每批按最大标准化偏差送审前 20%（向下取整），共送审 10 片。B4 漏掉 18 片超限样本，周期模型漏掉 22 片。周期模型 MAE 更小，漏掉的超限样本却更多。切换容差只改变事后评分，不改变名单。没有现场容差和成本数据，无法推算节约比例。
+**追问　降低 MAE 就更适合放行吗？**　切换到晚一批、模拟容差 0.2 μm。每批按最大标准化偏差送审前 20%（向下取整），依据日志日期与批号的一一对应关系，先让 66 份日志参与排序，再核对 59 片已有的标签。共送审 13 片，其中 2 片无标签。已知标签中 B4 漏掉 18 片超限样本，周期模型漏掉 22 片。周期模型 MAE 更小，漏掉的超限样本却更多。切换容差只改变事后评分，不改变名单。没有现场容差和成本数据，无法推算节约比例。
 
 ### 现场改题
 
 1. 只给 5 点预算，先用布局文件确认位置，再预测哪种模型会最敏感。按批而非按测点统计输赢。
 2. 把标签延迟从 0 改到 1。实现时只改第 7 批标签，确认第 8 批延迟模型的预测不变。
-3. 若复测一片的成本是 1，漏掉一片超限的成本是 5，在相同的十片复测预算下，前述 B4 和周期策略的模拟代价为 100 与 120。这个例子假定复测完全可靠，成本只用于练习。
+3. 若复测一片的成本是 1，漏掉一片超限的成本是 5，按全部 13 次复测和已知漏判计费，前述 B4 和周期策略的代价下界为 103 与 123。若未送审且无标签的 5 片全部超限，两者各再增加 25。该假设只用于练习。
 
 ## 复现与白板核对
 
@@ -102,6 +102,6 @@ print(r[(r.budget == 9) & (r.layout == "greedy")][["model", "mae", "coverage", "
 
 ## 逐表复核
 
-[coordinates](study/coordinates.csv) · [layouts](study/layouts.csv) · [process](study/process.csv) · [process_lots](study/process_lots.csv) · [review](study/review.csv) · [rolling](study/rolling.csv) · [spatial](study/spatial.csv) · [spatial_lots](study/spatial_lots.csv)
+[coordinates](study/coordinates.csv) · [layouts](study/layouts.csv) · [process](study/process.csv) · [process_lots](study/process_lots.csv) · [review](study/review.csv) · [rolling](study/rolling.csv) · [schedule](study/schedule.csv) · [spatial](study/spatial.csv) · [spatial_lots](study/spatial_lots.csv)
 
 本页来自本仓库公开数据回放或构造算例，含 AI 辅助实现和复算。沿用已报告的验证数据，新增对照属于探索性分析，尚未获得独立设备验证。

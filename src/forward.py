@@ -21,7 +21,17 @@ def cycle_pairs(states):
 
 def process_table(wafer, signals):
     """Summarize within-wafer variation, retaining paired-cycle order."""
-    labels, features, _ = prepare(wafer, signals)
+    labels, features, matches = prepare(wafer, signals)
+    if matches.status.eq("label_only").any():
+        raise ValueError("Missing process log for a labeled wafer")
+    # This archive uses one distinct processing date per lot. Schedule all logs
+    # before revealing labels, including rows with no metrology result.
+    dates = features[KEY].str.split("_").str[0]
+    schedule = {d: i+1 for i, d in enumerate(sorted(dates.unique()))}
+    lots = dates.map(schedule)
+    checked = labels[KEY].str.split("_").str[0].map(schedule)
+    if len(schedule) != 10 or not checked.eq(labels.lot).all():
+        raise ValueError("Expected the verified one-date-per-lot archive")
     summaries = []
     for key, block in signals.groupby(KEY):
         pairs = cycle_pairs(mark_phase(block))
@@ -37,7 +47,8 @@ def process_table(wafer, signals):
             row["slope_" + name] = slope[i]
             row["spread_" + name] = contrast[:, i].std()
         summaries.append(row)
-    return (labels[[KEY, "lot", "depth_um"]].merge(features, on=KEY, validate="1:1")
+    return (features.assign(lot=lots).merge(labels[[KEY, "depth_um"]], how="left",
+                                           on=KEY, validate="1:1")
             .merge(pd.DataFrame(summaries), on=KEY, validate="1:1").sort_values(KEY))
 
 
@@ -46,7 +57,7 @@ def forecast(table, lot, delay=0):
     if delay not in (0, 1) or lot not in range(4, 11):
         raise ValueError("Require lot 4..10 and delay 0 or 1")
     last = lot - 1 - delay
-    hist = table[table.lot <= last]
+    hist = table[table.lot <= last].dropna(subset=["depth_um"])
     query = table[table.lot == lot].sort_values(KEY)
     if query.empty or set(hist.lot) != set(range(1, last + 1)):
         raise ValueError("Incomplete lot history")

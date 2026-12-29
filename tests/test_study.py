@@ -83,3 +83,19 @@ def test_guard_replaces_only_extreme_input_and_keeps_wafer_level():
     fixed, flags = guard_inputs(train, before)
     np.testing.assert_allclose(fixed, [[11., 13., 16.], [9., 11., 14.]])
     assert flags.sum() == 1 and before[0, 2] == 100.
+
+
+def test_entire_batch_competes_for_review_even_without_measurements():
+    from src.forward import forecast, process_table
+    from src.data import read_data
+    wafer, logs = read_data()
+    table = process_table(wafer, logs)
+    full = forecast(table, 10)
+    depth = full[full.model == "B4"]
+    assert len(depth) == 10 and depth.review.sum() == 2
+    assert depth.error.isna().sum() == 6
+    table.loc[table.lot == 10, "depth_um"] = 100.
+    again = forecast(table, 10)
+    assert full.review.equals(again.review)
+    with pytest.raises(ValueError):
+        process_table(wafer, logs[logs.experiment_key != wafer.experiment_key.iloc[0]])

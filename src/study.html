@@ -107,8 +107,8 @@ function forward(){
  const reviews=data.review.filter(r=>r.delay===d&&r.tolerance===+value('limit'));
  plot(({mae:'全部晶圆 MAE',worst_lot:'最差批次 MAE',kept_mae:'未送审样本 MAE',p95:'绝对误差 P95'})[metric]+' · μm ↓',rows.map(r=>[methods[r.model],r[metric]]));
  explain('<h2>逐批 MAE · μm</h2>'+table(['批次','片数','漂移','周期'],lots.filter(r=>r.model==='B4').map(r=>[r.lot,r.count,fmt(r.mae),fmt(lots.find(p=>p.model==='Cycle'&&p.lot===r.lot).mae)]))+
- '<p class="meta">59 片，7 个预测批次。每一批只使用预测当时已返回的历史标签。延迟 1 批时，第 4 批只能用第 1–2 批。</p>',
- '<b>送审不等于误差归零</b><p>每批按最大标准化偏差送审前 20%（向下取整），共 '+rows[0].reviewed+' 片。更换模型时，送审集合也可能改变。</p>'+table(['方法','超限送审','超限遗漏','限内送审'],reviews.map(r=>[methods[r.model],r.caught,r.missed,r.extra]))+'<small>容差仅供模拟，切换容差只改变这张表。</small>',
+ '<p class="meta">7 个预测批次中有 59 片可评分。每一批只使用预测当时已返回的历史标签。延迟 1 批时，第 4 批只能用第 1–2 批。</p>',
+ '<b>送审不等于误差归零</b><p>每批按最大标准化偏差送审前 20%（向下取整），按全部 '+reviews[0].n+' 份日志分配 '+reviews[0].sent+' 个名额。送审中 '+reviews[0].unknown_sent+' 片没有量测，以下各列只评有标签的晶圆。</p>'+table(['方法','超限送审','超限遗漏','限内送审'],reviews.map(r=>[methods[r.model],r.caught,r.missed,r.extra]))+'<small>容差仅供模拟，切换容差只改变这张表。</small>',
  'β = Σₜ t (x刻蚀,ₜ − x钝化,ₜ) / Σₜ t²',
  '把有效段的刻蚀和钝化游程配对。对六路信号分别计算周期内两阶段之差，在等距的标准周期序号 t ∈ [−1, 1] 上拟合斜率，另取标准差。',
  '为什么离线提升 10.2%，滚动预测却只有约 2%？',

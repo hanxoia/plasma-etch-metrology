@@ -1,5 +1,9 @@
 # PlasmaAI · 等离子体刻蚀与晶圆量测
 
+**[算法实验室](https://hanxoia.github.io/plasma-etch-metrology/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
+
+9 点 Huber 采用方差选点后，52 个共同评分点上的 MAE 从 0.03137 降至 0.02771 μm。切换输入检查，观察一次异常如何撑宽误差带。刻蚀任务改用 59 片逐批回放，标签延迟一批后，周期特征的相对表现发生反转。
+
 Reconstruct wafer step heights from sparse measurements and estimate mean silicon etch depth from six process signals. Both experiments are evaluated on entire held-out lots.
 
 **[打开交互演示](https://hanxoia.github.io/plasma-etch-metrology/)**　·　[误差分析](docs/analysis.md)　·　[复现实验](#复现实验)　·　[单片预测](#单片预测)　·　[数据来源](data/README.md)

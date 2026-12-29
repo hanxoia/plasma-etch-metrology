@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晶圆与刻蚀 · PlasmaAI</title>
+<style>
+:root{--ink:#152e3d;--faint:#556b76;--teal:#006e65;--hair:#d4e2e0;--pale:#eef5f4;--rust:#a3451c}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1170px;margin:auto;padding:24px 4% 44px}
+header,nav,.row,#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+b{color:var(--teal)}small,.meta{color:var(--faint);font-size:13px}
+.mono,.number{font:600 14px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;color:var(--teal)}h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:20px 0 12px;line-height:1.35}
+h2{font-size:17px;margin:0 0 12px}p{margin:8px 0 14px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--hair);background:white;border-radius:6px;padding:7px 13px;min-height:40px;max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav{gap:7px}button:hover,select:hover{border-color:var(--teal)}label{font-size:14px;color:var(--faint)}
+select{color:var(--ink);margin-left:6px}
+#controls{padding:14px 0}#controls:empty{padding:4px}
+section{background:white;border:1px solid var(--hair);border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(78px,1fr) 1.75fr minmax(78px,.7fr);gap:10px;min-height:38px;border-bottom:1px solid #edf1f0}
+.number{text-align:right}.rail{height:11px;border-radius:2px;background:#edf3f3}
+.fill{height:100%;border-radius:2px;background:#76969c}.best .fill{background:var(--teal)}.best .number{color:var(--teal)}
+#detail{margin-top:15px}.guide{border-left:3px solid #108275;padding-left:18px;margin-top:18px}
+.formula{background:var(--pale);color:var(--teal);padding:12px;overflow-wrap:anywhere;font:600 15px/1.65 Consolas,monospace}
+svg{display:block;width:100%;max-width:295px;margin:0 auto 10px}canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated}
+details{border-top:1px solid var(--hair);padding:10px 0;margin-top:14px}summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair)}th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--faint)}.scroll{overflow:auto}footer{margin-top:14px;color:var(--faint);font-size:13px}
+@media(max-width:760px){main{padding:16px 12px}.grid{display:block}section{padding:14px;margin-top:10px}
+.row{font-size:13px;grid-template-columns:88px 1fr 74px;gap:6px}.number{font-size:12px}
+button{font-size:13px;padding:6px 9px}select{padding:4px 6px}th,td{font-size:12px;padding:6px 4px}
+label{display:flex;align-items:center}header{font-size:12px}.mono{font-size:12px}#controls{padding:10px 0 0}}
+</style></head>
+<body><main>
+<header><strong>PlasmaAI　/　算法实验室</strong><span class="mono">AB　·　晶圆与刻蚀</span></header>
+<h1 id="question"></h1><nav aria-label="切换实验"></nav><div id="controls"></div>
+<div class="grid"><section><h2 id="title"></h2><div id="bars" aria-live="polite"></div><div id="detail"></div></section>
+<section id="side"></section></div>
+<div class="guide"><b>推导与追问</b><p id="formula" class="formula"></p><div id="notes"></div>
+<details><summary id="ask"></summary><p id="answer"></p></details></div>
+<footer>公开晶圆数据复算　·　可离线使用　·　AI 辅助实现，数据由项目代码计算</footer>
+</main><script>
+"use strict";
+const data=@@TABLES@@;
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>x===0?'0':(Math.abs(x)<.0001?x.toExponential(2):x.toFixed(5));
+const value=id=>$(id).value;
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function plot(title,rows,better='min',format=fmt){
+ $('title').textContent=title;
+ const max=Math.max(...rows.map(r=>Math.abs(r[1])),1e-30);
+ const end=(better==='max'?Math.max:Math.min)(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(([name,n])=>'<div class="row '+(better!=='none'&&end===n?'best':'')+'"><span>'+name+
+ '</span><div class="rail"><div class="fill" style="width:'+100*Math.abs(n)/max+'%"></div></div><span class="number">'+format(n)+'</span></div>').join('');
+}
+function explain(side,detail,formula,notes,ask,answer){
+ $('side').innerHTML=side;$('detail').innerHTML=detail;$('formula').textContent=formula;
+ $('notes').textContent=notes;$('ask').textContent=ask;$('answer').textContent=answer;
+}
+function setup(items){
+ const nav=document.querySelector('nav');
+ items.forEach(([label],i)=>{
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>activate(i);nav.append(button);
+ });
+ function activate(index){
+  const [label,title,controls,render]=items[index];
+  [...nav.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+  $('question').textContent=title;
+  $('controls').innerHTML=controls.map(([id,name,options])=>'<label>'+name+'<select id="'+id+'">'+
+   options.map(item=>{const [v,t]=Array.isArray(item)?item:[item,item];return '<option value="'+v+'">'+t+'</option>'}).join('')+'</select></label>').join('');
+  $('controls').onchange=render;document.querySelector('details').open=false;render();
+ }
+ window.openStudy=activate;activate(location.hash==='#B'&&items.length>1?1:0);
+}
+const layout={fixed:'固定点位',greedy:'方差选点',random:'随机均值'};
+function wafer(){
+ const n=+value('budget'),model=value('model'),metric=value('metric');
+ const rows=data.spatial.filter(r=>r.budget===n&&r.model===model);
+ const ids=data.layouts.find(r=>r.budget===n&&r.layout==='greedy').sites.split(' ').map(Number);
+ const dots=data.coordinates.map(p=>{
+   const i=ids.indexOf(p.site);
+   return '<circle cx="'+(110+p.x_mm)+'" cy="'+(110-p.y_mm)+'" r="'+(i>=0?6:3.2)+'" fill="'+(i>=0?'#007269':p.scored?'#8ba8b6':'#d5dfd9')+'"><title>('+p.x_mm+', '+p.y_mm+') mm</title></circle>';
+ }).join('');
+ const caption={mae:'共同区域 MAE',edge_mae:'边缘 MAE',p95:'绝对误差 P95',width:'平均半宽'};
+ plot(caption[metric]+' · μm ↓',rows.map(r=>[layout[r.family],r[metric]]));
+ explain('<h2>方差选点 · '+n+' 个绿色测点</h2><svg viewBox="0 0 220 220" role="img" aria-label="晶圆布点图"><circle cx="110" cy="110" r="101" fill="#f6faf9" stroke="#afc1bf"/>'+dots+'</svg><small>蓝灰为 52 个共同评分点，浅灰为未选候选点。悬停可读坐标。</small>',
+ table(['布局','MAE','经验覆盖','半宽 μm'],rows.map(r=>[layout[r.family],fmt(r.mae),pct(r.coverage),fmt(r.width)]))+
+ '<p class="meta">前 5 批估计协方差与模型，第 6–7 批校准，第 8–10 批 23 片评分。随机布局先各自评分，再取 8 个布局的均值。</p>',
+ 'Δ(j) = Σᵢ Cᵢⱼ² / (Cⱼⱼ + τ²)',
+ '测量一个点后，条件协方差减去一个秩一矩阵。只把 52 个目标点的方差降幅相加。每轮选最大值，再更新协方差。边缘指半径至少 80 mm。',
+ '覆盖率接近 100%，为什么仍可能不实用？',
+ '在 9 点 Huber 下比较半宽。校准样本很少，逐点取整后的 90% 分位落在最大误差。一个偏差极大的候选点可能把多个目标的误差带同时撑宽。再切换到 Huber + 输入检查，查看替换一次异常校准读数后的变化。这是发现异常后的探索性检查。');
+}
+const methods={B2:'有效段',B4:'前后漂移',Cycle:'周期特征',Recent:'近三批',Trees:'极端随机树',PLS:'偏最小二乘'};
+function forward(){
+ const d=+value('delay'),metric=value('measure'),rows=data.process.filter(r=>r.delay===d);
+ const lots=data.process_lots.filter(r=>r.delay===d);
+ const reviews=data.review.filter(r=>r.delay===d&&r.tolerance===+value('limit'));
+ plot(({mae:'全部晶圆 MAE',worst_lot:'最差批次 MAE',kept_mae:'未送审样本 MAE',p95:'绝对误差 P95'})[metric]+' · μm ↓',rows.map(r=>[methods[r.model],r[metric]]));
+ explain('<h2>逐批 MAE · μm</h2>'+table(['批次','片数','漂移','周期'],lots.filter(r=>r.model==='B4').map(r=>[r.lot,r.count,fmt(r.mae),fmt(lots.find(p=>p.model==='Cycle'&&p.lot===r.lot).mae)]))+
+ '<p class="meta">59 片，7 个预测批次。每一批只使用预测当时已返回的历史标签。延迟 1 批时，第 4 批只能用第 1–2 批。</p>',
+ '<b>送审不等于误差归零</b><p>每批按最大标准化偏差送审前 20%（向下取整），共 '+rows[0].reviewed+' 片。更换模型时，送审集合也可能改变。</p>'+table(['方法','超限送审','超限遗漏','限内送审'],reviews.map(r=>[methods[r.model],r.caught,r.missed,r.extra]))+'<small>容差仅供模拟，切换容差只改变这张表。</small>',
+ 'β = Σₜ t (x刻蚀,ₜ − x钝化,ₜ) / Σₜ t²',
+ '把有效段的刻蚀和钝化游程配对。对六路信号分别计算周期内两阶段之差，在等距的标准周期序号 t ∈ [−1, 1] 上拟合斜率，另取标准差。',
+ '为什么离线提升 10.2%，滚动预测却只有约 2%？',
+ '训练窗口与评分批次都变了。固定留出高度依赖第 9 批。这里从第 4 批开始，每批更新模型，单独对比返回时效才能解释周期特征的价值。');
+}
+setup([
+ ['A　空间选点','去哪里测，才能降低边缘误差？',[
+ ['budget','点数',[9,5,13]],['model','模型',['Huber',['Guarded','Huber + 输入检查'],['GP','空间 GP'],['Graph','图平滑']]],
+ ['metric','指标',[['mae','整体 MAE'],['edge_mae','边缘 MAE'],['p95','P95'],['width','半宽']]]],wafer],
+ ['B　逐批预测','标签晚到一批，哪种模型更稳？',[
+ ['delay','标签返回',[[0,'下一批前'],[1,'推迟一批']]],['measure','指标',[['mae','全部 MAE'],['worst_lot','最差批次'],['kept_mae','未送审 MAE'],['p95','P95']]],['limit','容差 μm',[0.2,0.1,0.3]]],forward]
+]);
+</script></body></html>

@@ -1,5 +1,9 @@
 # PlasmaAI · 等离子体刻蚀与晶圆量测
 
+**[迁移验证实验台](https://hanxoia.github.io/plasma-etch-metrology/transfer/)** · [算法推导与面试追问](docs/transfer_notes.md) · [评分约定](docs/transfer_protocol.md) · [逐项结果](docs/transfer/)
+
+A 用当天实测九点预测后测的另 80 点，配对重训 MAE 为 0.04282 μm。B 发现两表同名标签满足不同公式，统一公式后两种校准方法的排名发生反转。
+
 **[算法实验室](https://hanxoia.github.io/plasma-etch-metrology/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
 
 9 点 Huber 采用方差选点后，52 个共同评分点上的 MAE 从 0.03137 降至 0.02771 μm。切换输入检查，观察一次异常如何撑宽误差带。刻蚀任务改用 59 片逐批回放，标签延迟一批后，周期特征的相对表现发生反转。

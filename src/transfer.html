@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>九点实测与标签核验 · PlasmaAI</title>
+<style>
+:root{--ink:#152e3d;--faint:#556b76;--teal:#006e65;--hair:#d4e2e0;--pale:#eef5f4;--rust:#a3451c}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1170px;margin:auto;padding:24px 4% 44px}
+header,nav,.row,#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+b{color:var(--teal)}small,.meta{color:var(--faint);font-size:13px}
+.mono,.number{font:600 14px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;color:var(--teal)}h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:20px 0 12px;line-height:1.35}
+h2{font-size:17px;margin:0 0 12px}p{margin:8px 0 14px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--hair);background:white;border-radius:6px;padding:7px 13px;min-height:40px;max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav{gap:7px}button:hover,select:hover{border-color:var(--teal)}label{font-size:14px;color:var(--faint)}
+select{color:var(--ink);margin-left:6px}
+#controls{padding:14px 0}#controls:empty{padding:4px}
+section{background:white;border:1px solid var(--hair);border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(78px,1fr) 1.75fr minmax(78px,.7fr);gap:10px;min-height:38px;border-bottom:1px solid #edf1f0}
+.number{text-align:right}.rail{height:11px;border-radius:2px;background:#edf3f3}
+.fill{height:100%;border-radius:2px;background:#76969c}.best .fill{background:var(--teal)}.best .number{color:var(--teal)}
+#detail{margin-top:15px}.guide{border-left:3px solid #108275;padding-left:18px;margin-top:18px}
+.formula{background:var(--pale);color:var(--teal);padding:12px;overflow-wrap:anywhere;font:600 15px/1.65 Consolas,monospace}
+svg{display:block;width:100%;max-width:295px;margin:0 auto 10px}canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated}
+details{border-top:1px solid var(--hair);padding:10px 0;margin-top:14px}summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair)}th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--faint)}.scroll{overflow:auto}footer{margin-top:14px;color:var(--faint);font-size:13px}
+@media(max-width:760px){main{padding:16px 12px}.grid{display:block}section{padding:14px;margin-top:10px}
+.row{font-size:13px;grid-template-columns:88px 1fr 74px;gap:6px}.number{font-size:12px}
+button{font-size:13px;padding:6px 9px}select{padding:4px 6px}th,td{font-size:12px;padding:6px 4px}
+label{display:flex;align-items:center}header{font-size:12px}.mono{font-size:12px}#controls{padding:10px 0 0}}
+</style></head>
+<body><main>
+<header><strong>PlasmaAI　/　算法实验室</strong><span class="mono">AB　·　九点实测与标签核验</span></header>
+<h1 id="question"></h1><nav aria-label="切换实验"></nav><div id="controls"></div>
+<div class="grid"><section><h2 id="title"></h2><div id="bars" aria-live="polite"></div><div id="detail"></div></section>
+<section id="side"></section></div>
+<div class="guide"><b>推导与追问</b><p id="formula" class="formula"></p><div id="notes"></div>
+<details><summary id="ask"></summary><p id="answer"></p></details></div>
+<footer>Zenodo 17122442 · 两轮配对量测　·　可离线使用　·　AI 辅助实现，数据由项目代码计算</footer>
+</main><script>
+"use strict";
+const data=@@TABLES@@;
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>x===0?'0':(Math.abs(x)<.0001?x.toExponential(2):x.toFixed(5));
+const value=id=>$(id).value;
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function plot(title,rows,better='min',format=fmt){
+ $('title').textContent=title;
+ const max=Math.max(...rows.map(r=>Math.abs(r[1])),1e-30);
+ const end=(better==='max'?Math.max:Math.min)(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(([name,n])=>'<div class="row '+(better!=='none'&&end===n?'best':'')+'"><span>'+name+
+ '</span><div class="rail"><div class="fill" style="width:'+100*Math.abs(n)/max+'%"></div></div><span class="number">'+format(n)+'</span></div>').join('');
+}
+function explain(side,detail,formula,notes,ask,answer){
+ $('side').innerHTML=side;$('detail').innerHTML=detail;$('formula').textContent=formula;
+ $('notes').textContent=notes;$('ask').textContent=ask;$('answer').textContent=answer;
+}
+function setup(items){
+ const nav=document.querySelector('nav');
+ items.forEach(([label],i)=>{
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>activate(i);nav.append(button);
+ });
+ function activate(index){
+  const [label,title,controls,render]=items[index];
+  [...nav.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+  $('question').textContent=title;
+  $('controls').innerHTML=controls.map(([id,name,options])=>'<label>'+name+'<select id="'+id+'">'+
+   options.map(item=>{const [v,t]=Array.isArray(item)?item:[item,item];return '<option value="'+v+'">'+t+'</option>'}).join('')+'</select></label>').join('');
+  $('controls').onchange=render;document.querySelector('details').open=false;render();
+ }
+ window.openStudy=activate;activate(location.hash==='#B'&&items.length>1?1:0);
+}
+const names={A_simulated:'同表模拟',A_raw:'直接换表',A_aligned:'逐点校准',A_direct:'配对训练',A_separate:'分解模型',A_template:'偏移模板',B_raw:'直接换表',B_direct:'当日标签',B_aligned:'中位校准',B_residual:'偏差回归'};
+const delay=['delay','量测返回',[[0,'及时'],[1,'晚一批']]];
+const by=(key,d)=>data.summary.filter(r=>r.delay===d&&r.method.startsWith(key));
+function a(){
+ const d=+value('delay'),raw=value('mode')==='full';
+ const rows=by('A',d).filter(r=>r.method!=='A_simulated'&&(raw||r.method!=='A_raw'));
+ const sim=by('A',d).find(r=>r.method==='A_simulated').mae;
+ plot('真实输入 · 五批等权 MAE / μm ↓',rows.map(r=>[names[r.method],r.mae]));
+ const lot=(m,n)=>fmt(data.lots.find(r=>r.delay===d&&r.method==='A_'+m&&r.lot===n).mae);
+ explain('<h2>同一批晶圆的三种输入</h2>'+table(['批次','模拟','配对','分解'],[4,5,6,7,9].map(n=>[n,lot('simulated',n),lot('direct',n),lot('separate',n)]))+
+ '<p>同表模拟只有 <b>'+fmt(sim)+' μm</b>。它需要后测仪器在相同坐标的九点读数，无法在工艺当天获得。</p>',
+ '<p>73 片有可配对的两轮量测。前推评估 44 片，每片只对另外 80 点评分。两次量测的时间与仪器同时改变。</p><small>默认隐藏未校准换表，切换“完整对照”查看误差量级。</small>',
+ '预测 = H₁(九点中位数) + H₂(九点 − 当片中位数)',
+ '把片级偏移和局部形状分别拟合。局部项采用更强正则，可能丢失偏移与形状之间的信息。',
+ '为什么直接换表的结果比配对重训差很多？',
+ '同一位置的输入分布变了。对照逐点中位校准，再看配对重训。两步改善不能单独归因于仪器，因为量测时间和操作方式也不同。');
+}
+function b(){
+ const d=+value('delay'),f=value('labelKind'),full=value('mode')==='full';
+ const rows=(f==='original'?by('B',d):data.harmonized.filter(r=>r.formula===f&&r.delay===d)).filter(r=>full||r.method!=='B_raw');
+ const m=k=>rows.find(r=>r.method==='B_'+k).mae;
+ const find=(f,k)=>fmt((f==='original'?by('B',d):data.harmonized.filter(r=>r.formula===f&&r.delay===d)).find(r=>r.method==='B_'+k).mae);
+ plot('只输入工艺日志 · 五批等权 MAE / μm ↓',rows.map(r=>[names[r.method],r.mae]));
+ explain('<h2>同名列，两种算法</h2>'+table(['标签约定','中位校准','偏差回归'],[['original','原列'],['remaining','减剩余层'],['consumed','减刻蚀量']].map(([k,l])=>[l,find(k,'aligned'),find(k,'residual')]))+
+ '<p>当日表的台阶高度减去氧化层刻蚀量，后测表减去剩余厚度。后两行是事后统一公式的敏感性分析。</p>',
+ '<p>相对中位校准，偏差回归的误差变化为 <b>'+fmt(m('residual')-m('aligned'))+' μm</b>。负值代表改善。</p><small>所有比较固定同九个坐标。换标签后应在同一行比较模型。</small>',
+ 'ŷ当日(x) = ŷ后测(x) + Ridge₁₀₀(x, y当日 − y后测)',
+ '偏差回归从历史配对样本估计两轮测量之差。预测新片时只读日志。量测晚到一批时，训练也必须多退一批。',
+ '如果标签定义统一，偏差回归还会赢吗？',
+ '切到及时返回且统一减刻蚀量。排名反转说明原列比较混合了公式和测量差异，无法证明某个校准算法普遍优越。');
+}
+const mode=['mode','展示',[['zoom','局部对照'],['full','完整对照']]];
+setup([['A　真实九点','换成当天实测的九点，重建还准吗？',[delay,mode],a],
+ ['B　量测标签','同叫 si_etch，两个标签能直接比较吗？',[delay,['labelKind','标签',[['original','原始两列'],['consumed','统一减刻蚀量'],['remaining','统一减剩余层']]],mode],b]]);
+</script></body></html>

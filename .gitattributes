@@ -2,3 +2,4 @@
 *.gz binary
 *.png binary
 data/wafer.csv -text whitespace=cr-at-eol
+data/nine.csv -text whitespace=cr-at-eol

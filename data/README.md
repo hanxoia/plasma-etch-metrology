@@ -4,7 +4,7 @@ Mudassir Ali Sayyed, Tom Seifert, Stephan Zieger, Simeon Schwarzenberg, Aditya D
 
 数据采集、设备运行、原始量测与插值由上述作者完成。本仓库保留原始量测表，并分发工艺日志的派生子集。下列处理和建模由本项目完成。原数据作者未参与项目模型的选择与评价。数据及派生表沿用 CC BY 4.0，使用时请保留作者、来源、许可链接及改动说明。
 
-## 三份输入原件
+## 原实验的三份输入原件
 
 | Zenodo v1 文件 | 作者公布的 MD5 | 用途 |
 |---|---|---|
@@ -12,7 +12,7 @@ Mudassir Ali Sayyed, Tom Seifert, Stephan Zieger, Simeon Schwarzenberg, Aditya D
 | `Process_data.nc` | `4567d24ec2125102a2e5129203ba31fa` | 每片独立的时间戳、通道名和编码值 |
 | `Dictionary_process.nc` | `0dde5a3a913eb1fa8512ef2f8748fb34` | 将码值转换为传感器读数 |
 
-[prepare_logs.py](../prepare_logs.py) 按通道名选择六路共有信号，按字典解码、换算相对秒数、构造阶段代理并压缩为 [signals.csv.gz](signals.csv.gz)。保留所有 96 片的日志。未使用光谱、单独的 9 点仪器数据或工艺调理标签。原始设备文件不随仓库重复分发。
+[prepare_logs.py](../prepare_logs.py) 按通道名选择六路共有信号，按字典解码、换算相对秒数、构造阶段代理并压缩为 [signals.csv.gz](signals.csv.gz)。保留所有 96 片的日志。原实验原实验未使用光谱、单独的 9 点仪器数据或工艺调理标签。原始设备文件不随仓库重复分发。
 
 ## 字段与定位
 
@@ -33,3 +33,7 @@ python -m src.run --data build/data --holdout --out build/rebuilt
 ```
 
 转换器检查原件校验和。评估入口再核对量测表和**解压后**的日志 CSV 的 SHA-256，避免不同 gzip 实现影响复算。原始输入和外部新样本采用不同入口，新片请用 [预测命令](../README.md#单片预测)。
+
+## 配对九点的来源
+
+[作者原件 Si_Oxide_etch_9_points.csv](https://zenodo.org/records/17122442/files/Si_Oxide_etch_9_points.csv) 仅改名为 [nine.csv](nine.csv)，MD5 为 `78515caf25e29e558e1859b92f8a4827`，署名与 CC BY 4.0 许可同上。按作者 Readme.pdf 第 3–4 页 第 2.3 节 区分两轮量测。保留原列不改动，[迁移实验](../docs/transfer_notes.md)另外比较两种统一标签算法。

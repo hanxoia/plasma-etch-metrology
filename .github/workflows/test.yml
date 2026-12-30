@@ -24,3 +24,4 @@ jobs:
         env:
           OPENBLAS_NUM_THREADS: "1"
       - run: python -m src.study --out build/study
+      - run: python -m src.transfer --check

@@ -1,0 +1,17 @@
+formula,method,delay,mae
+consumed,B_aligned,0,0.1602926191180572
+consumed,B_aligned,1,0.31500712564297684
+consumed,B_direct,0,0.15480994612033816
+consumed,B_direct,1,0.3021480378738889
+consumed,B_raw,0,1.0284180139592798
+consumed,B_raw,1,1.024322428012801
+consumed,B_residual,0,0.1613424579327114
+consumed,B_residual,1,0.31348052625139067
+remaining,B_aligned,0,0.1699174657275204
+remaining,B_aligned,1,0.3082277957117272
+remaining,B_direct,0,0.1618875762920046
+remaining,B_direct,1,0.3121994733567571
+remaining,B_raw,0,1.1210444606811563
+remaining,B_raw,1,1.1149108399228473
+remaining,B_residual,0,0.16246480211571787
+remaining,B_residual,1,0.30662182305282065
